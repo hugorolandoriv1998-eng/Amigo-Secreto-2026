@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Amigo Secreto</title>
+  <style>
+    :root { --bg: #120b1e; --card: #221636; --text: #fff; --accent: #ff5c8a; --gold: #ffd166; }
+    * { box-sizing: border-box; font-family: system-ui, sans-serif; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 20px; background: radial-gradient(circle at top, #361c5c, var(--bg)); color: var(--text); }
+    .box { width: 100%; max-width: 500px; background: var(--card); border: 1px solid rgba(255,255,255,.14); border-radius: 20px; padding: 24px; }
+    h1 { margin: 0 0 8px; font-size: 1.6rem; }
+    p { margin: 0 0 16px; color: #dcd4ea; line-height: 1.45; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px; border-radius: 12px; background: rgba(255,255,255,.06); margin-bottom: 10px; }
+    .actions { display: flex; gap: 8px; }
+    button, a.btn { border: 0; border-radius: 10px; padding: 8px 12px; font-weight: 600; cursor: pointer; text-decoration: none; font-size: .9rem; }
+    button { background: var(--accent); color: #fff; }
+    a.btn { background: #25d366; color: #0b1f12; }
+    .gift { font-size: 4rem; text-align: center; cursor: pointer; margin: 16px 0; user-select: none; }
+    .result { text-align: center; font-size: 1.7rem; font-weight: 800; color: var(--gold); margin-top: 10px; }
+    .muted { font-size: .85rem; opacity: .8; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <div class="box" id="app"></div>
+  <script>
+    const PEOPLE = ["Hugo", "Gerardo", "William", "Fátima", "Kathy"];
+    const app = document.getElementById("app");
+
+    function encodeData(obj) {
+      return btoa(unescape(encodeURIComponent(JSON.stringify(obj)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
+    function decodeData(str) {
+      const b64 = str.replace(/-/g, "+").replace(/_/g, "/");
+      return JSON.parse(decodeURIComponent(escape(atob(b64))));
+    }
+    function makeDerangement(names) {
+      const n = names.length;
+      const targets = [...names];
+      for (let attempt = 0; attempt < 200; attempt++) {
+        for (let i = n - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [targets[i], targets[j]] = [targets[j], targets[i]];
+        }
+        if (names.every((name, idx) => name !== targets[idx])) return targets;
+      }
+      return names.map((_, i) => names[(i + 1) % n]);
+    }
+
+    const hash = location.hash.slice(1);
+    if (hash.startsWith("g=")) {
+      try {
+        const data = decodeData(hash.slice(2));
+        app.innerHTML = `
+          <h1>Hola, ${data.from}</h1>
+          <p>Toca la caja de regalo para descubrir a tu Amigo Secreto.</p>
+          <div class="gift" id="gift" role="button" tabindex="0">🎁</div>
+          <div class="result" id="result"></div>
+        `;
+        const reveal = () => {
+          document.getElementById("gift").textContent = "🎉";
+          document.getElementById("result").textContent = "Te tocó: " + data.to;
+        };
+        document.getElementById("gift").addEventListener("click", reveal);
+      } catch {
+        app.innerHTML = "<h1>Enlace no válido</h1><p>Pide al organizador que te reenvíe tu enlace.</p>";
+      }
+    } else {
+      const targets = makeDerangement(PEOPLE);
+      const base = location.origin + location.pathname;
+      app.innerHTML = `<h1>Amigo Secreto</h1><p>Sorteo listo sin repeticiones. Envía cada enlace en privado.</p>` + PEOPLE.map((person, i) => {
+        const link = `${base}#g=${encodeData({ from: person, to: targets[i] })}`;
+        const wa = `https://wa.me/?text=${encodeURIComponent(`Hola ${person}, este es tu enlace de Amigo Secreto: ${link}`)}`;
+        return `
+          <div class="row">
+            <strong>${person}</strong>
+            <div class="actions">
+              <button data-link="${link}">Copiar</button>
+              <a class="btn" href="${wa}" target="_blank" rel="noopener">WhatsApp</a>
+            </div>
+          </div>
+        `;
+      }).join("") + `<p class="muted">No recargues esta página después de enviar los enlaces.</p>`;
+
+      app.querySelectorAll("button[data-link]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          await navigator.clipboard.writeText(btn.dataset.link);
+          btn.textContent = "Copiado";
+          setTimeout(() => (btn.textContent = "Copiar"), 1500);
+        });
+      });
+    }
+  </script>
+</body>
+</html>
